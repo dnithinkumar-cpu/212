@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Score Board</title>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <script src="./scoreboard.js"></script>
+    <link rel="stylesheet" href="./scoreboard.css">
+</head>
+<body>
+<div class="container-fluid text-center">
+<div class="row justify-content-center">
+<div class="col-sm-12 col-md-10 col-lg-8">
+    <div class="container-fluid text-center">
+        <div class="row justify-content-center">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header"><b>Score Board</b> <a href="#" onclick="releaseNotes()">0.7.0</a></div>
+                    <div id="container" class="card-body px-0 py-2 noSession" currentSection="home">
+                        <div class="container" id="home">
+                            <div class="row justify-content-center">
+                                <div class="col-sm-12 col-md-6 mb-2">
+                                    <div class="d-grid gap-2 mx-auto">
+                                        <button type="button" id="playersSetup_button" class="hasSession noSession btn btn-primary">Setup Players</button>
+                                        <button type="button" id="sessionList_button" class="noSession hasSession btn btn-primary" disabled>Session History</button>
+                                        <button type="button" id="startSession_button" class="noSession btn btn-primary" disabled>Start New Session</button>
+                                        <div class="card">
+                                            <div class="card-header">Kitty Credits</div>
+                                            <div class="card-body"><input type="text" id="home_kittyPoints" class="text" value="0" size="3" onchange="setKittyPoints()"/></div>
+                                        </div>
+                                        <div class="card text-start">
+                                            <div class="card-header">Shared Board</div>
+                                            <div class="card-body">
+                                                <div class="mb-2">
+                                                    <label for="remoteBackendUrl_text" class="form-label mb-1">Apps Script URL</label>
+                                                    <input type="url" id="remoteBackendUrl_text" class="form-control" placeholder="https://script.google.com/macros/s/.../exec"/>
+                                                </div>
+                                                <div class="mb-2">
+                                                    <label for="remoteBoardId_text" class="form-label mb-1">Board ID</label>
+                                                    <input type="text" id="remoteBoardId_text" class="form-control" placeholder="my-table"/>
+                                                </div>
+                                                <div class="d-grid gap-2">
+                                                    <button type="button" id="saveRemoteConfig_button" class="btn btn-outline-primary">Connect Shared Board</button>
+                                                    <button type="button" id="syncNow_button" class="btn btn-outline-secondary">Sync Now</button>
+                                                    <button type="button" id="copySharedLink_button" class="btn btn-outline-secondary">Copy Shared Link</button>
+                                                </div>
+                                                <div id="remoteSyncStatus" class="small text-muted mt-2 shared-board-status">Local only. Add a backend URL and board ID to sync across phones.</div>
+                                            </div>
+                                        </div>
+                                        <!--button type="button" id="copyAppData_button" class="hasSession btn btn-primary">Copy App Data</button-->
+                                    </div>
+                                </div>
+                                <div class="col-sm-12 col-md-6 mb-2 onSession" id="home_currentSession">
+                                    <div class="card">
+                                        <div class="card-header" id="home_sessionHeader"></div>
+                                        <div class="card-body">
+                                            <div class="container">
+                                                <div class="row justify-content-center mb-2">
+                                                    <div class="col" id="home_sessionSummary">
+                                                        <!-- Place holder for Active Session Summary -->
+                                                    </div>
+                                                </div>
+                                                <div class="row">
+                                                    <div class="col px-0">
+                                                        <button type="button" class="btn btn-primary hasSession" onclick="closeSession()">Close</button>
+                                                        <button type="button" class="btn btn-primary hasSession" onclick="viewCurrentSessionDetails()">Details</button>
+                                                        <button type="button" class="btn btn-primary hasSession" onclick="playNextGame()">Next Game</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="playersSetup_section" class="container">
+                            <div class="row">
+                                <div class="col">
+                                    <nav id="playersSetup_title">
+                                        <ol class="breadcrumb">
+                                            <li class="breadcrumb-item"><a href="#" onclick="goToHome()">Home</a></li>
+                                            <li class="breadcrumb-item active">Setup Players</li>
+                                        </ol>
+                                    </nav>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col">
+                                    <div class="card">
+                                        <div class="card-header">Players</div>
+                                        <div class="card-body">
+                                            <div class="container">
+                                                <div class="row">
+                                                    <div class="d-grid gap-2 col-sm-12 col-md-6 mx-auto mb-4">
+                                                        <span>Enter Player Name</span>
+                                                        <input type="text" id="newPlayer_text"/>
+                                                        <span>Type</span>
+                                                        <select id="newPlayer_type" class="form-select">
+                                                            <option value="single" selected>Single</option>
+                                                            <option value="double">Double</option>
+                                                        </select>
+                                                        <button type="button" class="btn btn-primary" id="addPlayer_button">Add Player</button>
+                                                        <div class="small text-muted">Singles pay single count to everyone. Doubles pay double count only to doubles.</div>
+                                                    </div>
+                                                    <div class="col-sm-12 col-md-6">
+                                                        <table id="playerNames" class="table tabled-bordered border-primary table-striped align-middle">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th scope="col">Player</th>
+                                                                    <th scope="col">Type</th>
+                                                                    <th scope="col"></th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="sessionList_section" class="container">
+                            <div class="row">
+                                <div class="col">
+                                    <nav id="sessionList_title"></nav>
+                                </div>
+                            </div>
+                            <div class="row justify-content-center">
+                                <div class="col-sm-12 col-md-6">
+                                    <table id="sessionList" class="table tabled-bordered border-primary table-striped">
+                                        <tbody>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+            
+                        <div id="sessionDetails_section" class="container">
+                            <div class="row">
+                                <div class="col-sm-12 col-md-8">
+                                    <nav id="sessionDetails_title"></nav>
+                                </div>
+                                <div class="col-sm-12 col-md-3 text-end pb-2">
+                                    <button id="sessionDetails_reopen" type="button" class="btn btn-primary" onclick="reopenSession()">Reopen</button>
+                                    <button id="sessionDetails_play" type="button" class="btn btn-primary" onclick="playNextGame()">Next Game</button>
+                                </div>
+                            </div>
+                            <div class="row justify-content-center mb-2" id="sessionDetails_summary">
+                            </div>
+                            <div class="row justify-content-center" id="sessionDetails_games">
+                            </div>
+                        </div>
+            
+                        <div class="container" id="scoreBoard_section">
+                            <div class="row">
+                                <div class="col">
+                                    <nav id="scoreBoard_title"></nav>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col">
+                                    <table id="gameBoard" winnerSelected="false" class="table tabled-bordered border-primary table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th width="10%">Winner</th>
+                                                <th class="text-start">Player</th>
+                                                <th>Points</th>
+                                                <th>Score</th>
+                                                <th>Credit</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col">
+                                    <button type="button" id="resetGame_button" class="btn btn-primary">Reset Game</button>
+                                </div>
+                                <div class="col">
+                                    <button type="button" id="nextGame_button" class="btn btn-primary">Game Over</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="container" id="editGame_section">
+                            <div class="row">
+                                <div class="col">
+                                    <h6 id="editScoreBoard_title"></h6>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col">
+                                    <table id="editGameBoard" winnerSelected="false" class="table tabled-bordered border-primary table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th width="10%">Winner</th>
+                                                <th class="text-start">Player</th>
+                                                <th>Points</th>
+                                                <th>Score</th>
+                                                <th>Credit</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col">
+                                    <button type="button" id="updateCancel_button" class="btn btn-primary">Cancel</button>
+                                    <button type="button" id="updateGame_button" class="btn btn-primary">Update Game</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="releaseNotes_section" class="container">
+                            <div class="row">
+                                <div class="col">
+                                    <nav id="sessionList_title">
+                                        <ol class="breadcrumb">
+                                            <li class="breadcrumb-item"><a href="#" onclick="goToHome()">Home</a></li>
+                                        </ol>
+                                    </nav>
+                                </div>
+                            </div>
+                            <div class="row justify-content-start">
+                                <div class="col">
+                                    <div class="card">
+                                        <div class="card-header">Version 0.7</div>
+                                        <div class="card-body text-start">
+                                            <ol>
+                                                <li>Mixed singles and doubles tables now settle correctly: doubles pay double count only to doubles, and single count whenever either side is single.</li>
+                                                <li>Player mode is shown on the game board and edit screen using S / D badges.</li>
+                                                <li>The updated rule applies to current games, edited games, and recalculated session history.</li>
+                                            </ol>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row justify-content-start">
+                                <div class="col">
+                                    <div class="card">
+                                        <div class="card-header">Version 0.6</div>
+                                        <div class="card-body text-start">
+                                            <ol>
+                                                <li>Added per-player <b>Single</b> / <b>Double</b> mode in setup.</li>
+                                                <li>Player type is shown on the game board and edit screen using S / D badges.</li>
+                                                <li>Bug: When a game is edited, credits on that game are not recalculated. Scores on the updated game are not displayed on session details. As a result consolidated scores for the session is incrorrect. <span style="color:green">[Fixed]</span></li>
+                                            </ol>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row justify-content-start">
+                                <div class="col">
+                                    <div class="card">
+                                        <div class="card-header">Version 0.4</div>
+                                        <div class="card-body text-start">
+                                            <ol>
+                                                <li>Information (Players/Sessions/Games/Scores) will be persisted in browser's storage area. Data is not lost on closing/refreshing the browser. Only the last 5 sessions will be stored.<span style="color:red">Not supported by Safari on IOS.</span></li>
+                                                <li>One or more users can be deactivated for a specific game, by tapping on the player name in the game screen.Tap the player name again to activate the player for that game. This is speific to the game and all the players will be active for the next game.<span style="color:red">Not supported by Safari on IOS.</span></li>
+                                                <li>Only the last game of the current session will be allowed to be edited if required.</li>
+                                            </ol>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row justify-content-start">
+                                <div class="col">
+                                    <div class="card">
+                                        <div class="card-header">Version 0.3</div>
+                                        <div class="card-body text-start">
+                                            <ol>
+                                                <li>Summary of current session available on Home screen.</li>
+                                                <li>Ability to view details/play next game/close current session from Home screen.</li>
+                                                <li>'Start New Session' will be enabled only when the current session is closed.</li>
+                                                <li>Reopen a closed session - open session details from session hisory and reopen. Once reopend that will be the current session.</li>
+                                                <li>Edit a completed game - Games from the current session can be edited. Go to details of the current session and edit any game required.</li>
+                                                <li>Default player Kitty is always added to every game.</li>
+                                                <li>Kitty points can be entered on the home screen.</li>
+                                                <li>Kitty points can be updated on the current game as well. Once updated that will continue to the kitty points goign forward. The updated value will reflect on the home as well.</li>
+                                                <li>Kitty points, if updated while editing an already completed game is applicable only for that game that is being eidted.</li>
+                                            </ol>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+</div>
+</div>
+</body>
+</html>

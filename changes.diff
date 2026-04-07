@@ -1,0 +1,344 @@
+Only in /mnt/data/scoreboard1_modified: changes.diff
+diff -ru /mnt/data/scoreboard1/index.html /mnt/data/scoreboard1_modified/index.html
+--- /mnt/data/scoreboard1/index.html	2026-04-06 20:27:53.442933801 +0000
++++ /mnt/data/scoreboard1_modified/index.html	2026-04-06 20:39:08.337427342 +0000
+@@ -18,7 +18,7 @@
+         <div class="row justify-content-center">
+             <div class="col-12">
+                 <div class="card">
+-                    <div class="card-header"><b>Score Board</b> <a href="#" onclick="releaseNotes()">0.5.2</a></div>
++                    <div class="card-header"><b>Score Board</b> <a href="#" onclick="releaseNotes()">0.6.0</a></div>
+                     <div id="container" class="card-body px-0 py-2 noSession" currentSection="home">
+                         <div class="container" id="home">
+                             <div class="row justify-content-center">
+@@ -79,16 +79,23 @@
+                                                     <div class="d-grid gap-2 col-sm-12 col-md-6 mx-auto mb-4">
+                                                         <span>Enter Player Name</span>
+                                                         <input type="text" id="newPlayer_text"/>
++                                                        <span>Type</span>
++                                                        <select id="newPlayer_type" class="form-select">
++                                                            <option value="single" selected>Single</option>
++                                                            <option value="double">Double</option>
++                                                        </select>
+                                                         <button type="button" class="btn btn-primary" id="addPlayer_button">Add Player</button>
++                                                        <div class="small text-muted">Singles pay single count to everyone. Doubles pay double count only to doubles.</div>
+                                                     </div>
+                                                     <div class="col-sm-12 col-md-6">
+-                                                        <table id="playerNames" class="table tabled-bordered border-primary table-striped">
+-                                                            <!--thead>
++                                                        <table id="playerNames" class="table tabled-bordered border-primary table-striped align-middle">
++                                                            <thead>
+                                                                 <tr>
+-                                                                    <th scope="col">Players</th>
++                                                                    <th scope="col">Player</th>
++                                                                    <th scope="col">Type</th>
+                                                                     <th scope="col"></th>
+                                                                 </tr>
+-                                                            </thead-->
++                                                            </thead>
+                                                             <tbody>
+                                                             </tbody>
+                                                         </table>
+@@ -147,7 +154,7 @@
+                                                 <th width="10%">Winner</th>
+                                                 <th class="text-start">Player</th>
+                                                 <th>Points</th>
+-                                                <th>Bonus</th>
++                                                <th>Score</th>
+                                                 <th>Credit</th>
+                                             </tr>
+                                         </thead>
+@@ -180,7 +187,7 @@
+                                                 <th width="10%">Winner</th>
+                                                 <th class="text-start">Player</th>
+                                                 <th>Points</th>
+-                                                <th>Bonus</th>
++                                                <th>Score</th>
+                                                 <th>Credit</th>
+                                             </tr>
+                                         </thead>
+@@ -210,9 +217,12 @@
+                             <div class="row justify-content-start">
+                                 <div class="col">
+                                     <div class="card">
+-                                        <div class="card-header">Version 0.5</div>
++                                        <div class="card-header">Version 0.6</div>
+                                         <div class="card-body text-start">
+                                             <ol>
++                                                <li>Added per-player <b>Single</b> / <b>Double</b> mode in setup.</li>
++                                                <li>Score settlement now follows the house rule: singles pay single count to everyone, doubles pay double count only to doubles.</li>
++                                                <li>Player type is shown on the game board and edit screen using S / D badges.</li>
+                                                 <li>Bug: When a game is edited, credits on that game are not recalculated. Scores on the updated game are not displayed on session details. As a result consolidated scores for the session is incrorrect. <span style="color:green">[Fixed]</span></li>
+                                             </ol>
+                                         </div>
+diff -ru /mnt/data/scoreboard1/scoreboard.css /mnt/data/scoreboard1_modified/scoreboard.css
+--- /mnt/data/scoreboard1/scoreboard.css	2026-04-06 20:27:55.933846820 +0000
++++ /mnt/data/scoreboard1_modified/scoreboard.css	2026-04-06 20:39:20.075629650 +0000
+@@ -63,4 +63,13 @@
+ }
+ .activeCard .scoreCard_pname {
+     font-weight: bold;
+-}
+\ No newline at end of file
++}
++.player-mode-badge {
++    font-size: 0.7rem;
++    vertical-align: middle;
++    margin-left: 0.35rem;
++}
++
++#playerNames select.playerType_select {
++    min-width: 110px;
++}
+diff -ru /mnt/data/scoreboard1/scoreboard.js /mnt/data/scoreboard1_modified/scoreboard.js
+--- /mnt/data/scoreboard1/scoreboard.js	2026-04-06 20:27:50.283047664 +0000
++++ /mnt/data/scoreboard1_modified/scoreboard.js	2026-04-06 20:38:47.347210106 +0000
+@@ -8,7 +8,8 @@
+     $('#updateGame_button').click(updateGame);
+     $('#updateCancel_button').click(cancelUpdate);
+     $('#addPlayer_button').click(addPlayer);
+-    $('body').on('click', '.deletePlayer_button', deletePlayer); 
++    $('body').on('click', '.deletePlayer_button', deletePlayer);
++    $('body').on('change', '.playerType_select', changePlayerType);
+     $('#sessionList').on('click', 'td', viewSessionDetails);
+     $('#gameBoard').on('input', '.gameBoard_bonus', calculateCreditOnBonusChange);
+     $('#gameBoard').on('input', '.gameBoard_points', onPointsChange);
+@@ -26,6 +27,7 @@
+     if(storedApp) {
+         localStorage.setItem('appBkp', storedApp);
+         app = JSON.parse(storedApp);
++        normalizeLoadedApp();
+         if(app.players) {
+             for(var i in app.players) {
+                 loadPlayer(app.players[i]);
+@@ -120,6 +122,112 @@
+     localStorage.setItem('app',JSON.stringify(app));
+ }
+ 
++function normalizePlayer(player) {
++    if(!player) {
++        return player;
++    }
++    if(player.id == 0) {
++        player.type = 'kitty';
++        return player;
++    }
++    player.type = player.type == 'double' ? 'double' : 'single';
++    return player;
++}
++
++function normalizeLoadedApp() {
++    if(!app.players) {
++        app.players = [];
++    }
++    var playerMap = {};
++    for(var i in app.players) {
++        normalizePlayer(app.players[i]);
++        playerMap[app.players[i].id] = app.players[i];
++    }
++    if(!app.sessions) {
++        app.sessions = [];
++    }
++    for(var s in app.sessions) {
++        var session = app.sessions[s];
++        if(!session.games) {
++            session.games = [];
++        }
++        for(var g in session.games) {
++            var game = session.games[g];
++            if(!game.scoreCards) {
++                game.scoreCards = [];
++            }
++            for(var c in game.scoreCards) {
++                var card = game.scoreCards[c];
++                if(card.active == undefined) {
++                    card.active = true;
++                }
++                if(card.player) {
++                    if(playerMap[card.player.id]) {
++                        card.player.name = playerMap[card.player.id].name;
++                        card.player.type = playerMap[card.player.id].type;
++                    } else {
++                        normalizePlayer(card.player);
++                    }
++                }
++            }
++        }
++    }
++}
++
++function getPlayerType(player) {
++    if(!player) {
++        return 'single';
++    }
++    if(player.id == 0) {
++        return 'kitty';
++    }
++    return player.type == 'double' ? 'double' : 'single';
++}
++
++function getPlayerTypeLabel(player) {
++    var type = getPlayerType(player);
++    if(type == 'double') {
++        return 'Double';
++    }
++    if(type == 'kitty') {
++        return 'Kitty';
++    }
++    return 'Single';
++}
++
++function renderPlayerName(player) {
++    if(!player) {
++        return '';
++    }
++    var type = getPlayerType(player);
++    if(type == 'kitty') {
++        return player.name;
++    }
++    return player.name + ' <span class="badge rounded-pill ' + (type == 'double' ? 'text-bg-warning' : 'text-bg-secondary') + ' player-mode-badge">' + (type == 'double' ? 'D' : 'S') + '</span>';
++}
++
++function getSettlementMultiplier(payerPlayer, receiverPlayer) {
++    return getPlayerType(payerPlayer) == 'double' && getPlayerType(receiverPlayer) == 'double' ? 2 : 1;
++}
++
++function syncPlayerMetaEverywhere(player) {
++    normalizePlayer(player);
++    for(var s in app.sessions) {
++        var session = app.sessions[s];
++        for(var g in session.games) {
++            var game = session.games[g];
++            for(var c in game.scoreCards) {
++                var card = game.scoreCards[c];
++                if(card.player && card.player.id == player.id) {
++                    card.player.name = player.name;
++                    card.player.type = player.type;
++                }
++            }
++            recalculateCreditsForGame(game);
++        }
++    }
++}
++
+ function addPlayer() {
+     var pname = $('#newPlayer_text').val();
+     if(pname == null || pname.length == 0) {
+@@ -133,7 +241,8 @@
+     }
+     var player = {
+         id : app.nextPlayerId,
+-        name : pname
++        name : pname,
++        type : (pname == 'Kitty' ? 'kitty' : ($('#newPlayer_type').val() == 'double' ? 'double' : 'single'))
+     }
+     players.push(player);
+     app.nextPlayerId++;
+@@ -143,7 +252,7 @@
+         var card = {};
+         card.player = player;
+         card.gameCredit = 0;
+-        card.acive = true;
++        card.active = true;
+         game.scoreCards.push(card);
+         addScoreCard(card);
+     }
+@@ -153,6 +262,7 @@
+ }
+ 
+ function loadPlayer(player) {
++    normalizePlayer(player);
+     if(app.players.length >= 3) {
+         $('#startSession_button').removeAttr('disabled');
+     }
+@@ -161,12 +271,29 @@
+         '<tr id="player_'+player.id+'">'
+             +'<td>'+player.name+'</td>'
+             +'<td>'
++                +(player.id==0?'—':'<select class="form-select form-select-sm playerType_select" data-player-id="'+player.id+'"><option value="single" '+(getPlayerType(player)=='single'?'selected="selected"':'')+'>Single</option><option value="double" '+(getPlayerType(player)=='double'?'selected="selected"':'')+'>Double</option></select>')
++            +'</td>'
++            +'<td>'
+                 +(player.id==0?'':'<button type="button" class="btn btn-danger deletePlayer_button">X</button>')
+             +'</td>'
+         +'</tr>'
+     );
+     
+     $('#newPlayer_text').val('');
++    $('#newPlayer_type').val('single');
++}
++
++function changePlayerType() {
++    var playerId = $(this).attr('data-player-id');
++    for(var i in app.players) {
++        if(app.players[i].id == playerId) {
++            app.players[i].type = $(this).val() == 'double' ? 'double' : 'single';
++            syncPlayerMetaEverywhere(app.players[i]);
++            saveApp();
++            location.reload();
++            return;
++        }
++    }
+ }
+ 
+ function deletePlayer() {
+@@ -302,7 +429,8 @@
+         'gameCredit': scoreCard.gameCredit,
+         'player': {
+             'id': scoreCard.player.id,
+-            'name': scoreCard.player.name
++            'name': scoreCard.player.name,
++            'type': getPlayerType(scoreCard.player)
+         }
+     }
+     return sc;
+@@ -324,6 +452,7 @@
+     var scoreCards = [];
+     for(var p in app.players) {
+         var card = {};
++        normalizePlayer(app.players[p]);
+         card.player = app.players[p];
+         card.points = null;
+         card.bonus = null;
+@@ -378,7 +507,7 @@
+         $('#'+gameTableName+' > tbody').append(
+             '<tr id="scoreCard_'+scoreCard.player.id+'">'
+                 +'<td></td>'
+-                +'<td style="text-align:left">'+scoreCard.player.name+'</td>'
++                +'<td style="text-align:left">'+renderPlayerName(scoreCard.player)+'</td>'
+                 +'<td></td>'
+                 +'<td></td>'
+                 +'<td><input type="text" size="3" id="'+gameTableName+'_credits_0" value="'+scoreCard.gameCredit+'"/></td>'
+@@ -390,7 +519,7 @@
+         $('#'+gameTableName+' > tbody').append(
+             '<tr id="scoreCard_'+scoreCard.player.id+'" class="'+cls+'">'
+                 +'<td><input type="radio" name="scoreCard_winner" class="scoreCard_winner"'+(game && game.winner==scoreCard.player.id?' checked="true" ':'')+'/></td>'
+-                +'<td style="text-align:left"><span class="scoreCard_pname">'+scoreCard.player.name+'</span></td>'
++                +'<td style="text-align:left"><span class="scoreCard_pname">'+renderPlayerName(scoreCard.player)+'</span></td>'
+                 +'<td>'
+                     +'<input type="text" size="3" class="'+gameTableName+'_points" id="'+gameTableName+'_points_'+scoreCard.player.id+'" value="'+(scoreCard.points==null?'':scoreCard.points)+'"/>'
+                     +'<img src="./trophy-32.png" alt="Winner" class="winner_logo" />'
+@@ -550,7 +679,14 @@
+             if(cards[j].player.id == cards[i].player.id) {
+                 continue;
+             }
+-            bcredit += (isEmpty(cards[i].bonus)?0:cards[i].bonus) - (isEmpty(cards[j].bonus)?0:cards[j].bonus);
++            var myBonus = isEmpty(cards[i].bonus)?0:cards[i].bonus;
++            var otherBonus = isEmpty(cards[j].bonus)?0:cards[j].bonus;
++            var bonusDiff = myBonus - otherBonus;
++            if(bonusDiff > 0) {
++                bcredit += bonusDiff * getSettlementMultiplier(cards[j].player, cards[i].player);
++            } else if(bonusDiff < 0) {
++                bcredit += bonusDiff * getSettlementMultiplier(cards[i].player, cards[j].player);
++            }
+             if(cards[i].player.id == game.winner) {
+                 pcredit += isEmpty(cards[j].points)?0:cards[j].points;
+             }
+@@ -746,7 +882,7 @@
+             gameTable += ('<tr>'
+                             +'<td style="text-align:left">'
+                                 +(game.winner == card.player.id?'<img src="./trophy-32.png" alt="Winner"/>':'')
+-                                +'  '+card.player.name
++                                +'  '+renderPlayerName(card.player)
+                             +'</td>'
+                             +'<td>'+card.gameCredit+'</td>'
+                         +'</tr>');
